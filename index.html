@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f5d46">
+<title>LocalDrop</title>
+<style>
+  :root{
+    --bg:#f4f1e8; --card:#fffdf7; --ink:#22332b; --muted:#6b7a70;
+    --green:#2f5d46; --green2:#4e8a68; --leaf:#dcebdc; --line:#e2ddcc; --warn:#b4532a;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#141b17; --card:#1c2620; --ink:#e8efe9; --muted:#93a398; --green:#7cc29a; --green2:#5aa77c; --leaf:#26382d; --line:#2c3a31; --warn:#e08a5e; }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  body{min-height:100vh;min-height:100dvh;padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom))}
+  .wrap{max-width:720px;margin:0 auto}
+  header{display:flex;align-items:center;justify-content:space-between;padding:20px 0 8px}
+  h1{margin:0;font-size:22px;letter-spacing:.2px;display:flex;align-items:center;gap:10px}
+  h1 svg{width:28px;height:28px}
+  .status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+  .dot{width:9px;height:9px;border-radius:50%;background:#c9a227}
+  .dot.on{background:#3aa65f}
+  .dot.off{background:var(--warn)}
+  .me{margin:4px 0 14px;font-size:14px;color:var(--muted)}
+  .me b{color:var(--ink)}
+  .room{display:flex;gap:8px;margin:0 0 18px;flex-wrap:wrap}
+  .room input{flex:1;min-width:140px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:15px}
+  button{font:inherit;cursor:pointer}
+  .btn{border:0;border-radius:12px;padding:10px 16px;background:var(--green);color:#fff;font-weight:600;font-size:14px}
+  @media (prefers-color-scheme: dark){ .btn{color:#10201a} }
+  .btn.ghost{background:transparent;color:var(--green);border:1px solid var(--line)}
+  .btn.warn{background:var(--warn);color:#fff}
+  .hint{font-size:12.5px;color:var(--muted);margin:-8px 0 18px;line-height:1.45}
+  .radar{position:relative;height:230px;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;color:var(--muted);font-size:14px;padding:0 20px}
+  .radar.show{display:flex}
+  .radar svg{width:150px;height:150px;margin-bottom:10px}
+  .radar circle{fill:none;stroke:var(--green2);stroke-width:1.5;transform-origin:center;animation:pulse 3s ease-out infinite;opacity:0}
+  .radar circle:nth-child(2){animation-delay:1s}
+  .radar circle:nth-child(3){animation-delay:2s}
+  @keyframes pulse{0%{transform:scale(.2);opacity:.9}100%{transform:scale(1);opacity:0}}
+  .peers{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .peer{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 12px 12px;text-align:center;transition:transform .15s,border-color .15s}
+  .peer.drag{border-color:var(--green2);transform:scale(1.03);background:var(--leaf)}
+  .avatar{width:58px;height:58px;border-radius:50%;background:var(--leaf);margin:0 auto 10px;display:grid;place-items:center;color:var(--green)}
+  .avatar svg{width:28px;height:28px}
+  .pname{font-weight:600;font-size:15px;margin-bottom:2px}
+  .pstate{font-size:12px;color:var(--muted);min-height:16px;margin-bottom:10px}
+  .actions{display:flex;gap:6px}
+  .actions button{flex:1;padding:8px 0;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--green);font-size:13px;font-weight:600}
+  .actions button:active{background:var(--leaf)}
+  section{margin-top:26px}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:0 0 10px;font-weight:700}
+  .item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+  .row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+  .iname{font-weight:600;font-size:14px;word-break:break-all}
+  .imeta{font-size:12px;color:var(--muted);margin-top:2px}
+  .bar{height:6px;background:var(--leaf);border-radius:4px;margin-top:10px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:var(--green2);transition:width .12s}
+  .item a.dl{color:var(--green);font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}
+  .textbody{white-space:pre-wrap;word-break:break-word;font-size:14px;margin:6px 0 8px}
+  .empty{color:var(--muted);font-size:13px}
+  .modal{position:fixed;inset:0;background:rgba(10,20,14,.55);display:none;align-items:flex-end;justify-content:center;padding:16px;z-index:10}
+  .modal.show{display:flex}
+  .sheet{background:var(--card);border-radius:20px;padding:20px;width:100%;max-width:440px;border:1px solid var(--line)}
+  .sheet h3{margin:0 0 6px;font-size:17px}
+  .sheet p{margin:0 0 14px;color:var(--muted);font-size:14px;word-break:break-all}
+  .sheet textarea{width:100%;min-height:120px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:15px;resize:vertical}
+  .sheet .btns{display:flex;gap:10px;margin-top:14px}
+  .sheet .btns .btn{flex:1}
+  .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,40px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:13px;opacity:0;transition:.25s;z-index:20;max-width:90vw;text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  input[type=file]{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M16 3c-6 5-9 9-9 14a9 9 0 0 0 18 0c0-5-3-9-9-14Z" fill="currentColor" opacity=".18" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M16 28V13m0 6 5-4m-5 8-5-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      LocalDrop
+    </h1>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">Connecting…</span></div>
+  </header>
+
+  <div class="me">You appear as <b id="myName"></b></div>
+
+  <form class="room" id="roomForm">
+    <input id="roomInput" placeholder="Room code (optional, to pair across networks)" autocomplete="off" autocapitalize="off" maxlength="32">
+    <button class="btn" type="submit">Join</button>
+    <button class="btn ghost" type="button" id="leaveRoom" style="display:none">Leave room</button>
+  </form>
+  <div class="hint" id="roomHint">Devices on the same Wi-Fi find each other automatically. Use a room code only if they are on different networks.</div>
+
+  <div class="radar" id="radar">
+    <svg viewBox="0 0 150 150" aria-hidden="true">
+      <circle cx="75" cy="75" r="70"/><circle cx="75" cy="75" r="70"/><circle cx="75" cy="75" r="70"/>
+      <circle cx="75" cy="75" r="6" style="animation:none;opacity:1;fill:var(--green2);stroke:none"/>
+    </svg>
+    Open LocalDrop on another device on the same Wi-Fi.<br>It will show up here.
+  </div>
+
+  <div class="peers" id="peers"></div>
+
+  <section id="transfersSec" style="display:none">
+    <h2>Transfers</h2>
+    <div id="transfers"></div>
+  </section>
+
+  <section id="inboxSec" style="display:none">
+    <h2>Received messages</h2>
+    <div id="inbox"></div>
+  </section>
+</div>
+
+<input type="file" id="filePicker" multiple>
+
+<div class="modal" id="textModal">
+  <div class="sheet">
+    <h3>Send text</h3>
+    <p id="textTo"></p>
+    <textarea id="textArea" placeholder="Type or paste something…"></textarea>
+    <div class="btns">
+      <button class="btn ghost" id="textCancel">Cancel</button>
+      <button class="btn" id="textSend">Send</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="askModal">
+  <div class="sheet">
+    <h3 id="askTitle"></h3>
+    <p id="askBody"></p>
+    <div class="btns">
+      <button class="btn ghost" id="askNo">Decline</button>
+      <button class="btn" id="askYes">Accept</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const CHUNK = 16 * 1024;              // 16 KB is safe on every browser, including iOS Safari
+  const HIGH_WATER = 4 * 1024 * 1024;   // pause sending when this much is queued
+  const LOW_WATER = 1 * 1024 * 1024;
+  const ICE = { iceServers: [
+    { urls: "stun:stun.cloudflare.com:3478" },
+    { urls: "stun:stun.l.google.com:19302" }
+  ]};
+
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k){ try { return localStorage.getItem(k); } catch(_) { return null; } },
+    set(k,v){ try { localStorage.setItem(k,v); } catch(_) {} },
+    del(k){ try { localStorage.removeItem(k); } catch(_) {} }
+  };
+
+  // ---------- Identity (nature words only) ----------
+  const ADJ = ["Misty","Golden","Quiet","Mossy","Amber","Cedar","Silver","Dewy","Sunny","Velvet","Wild","Gentle","Crimson","Azure","Hazel"];
+  const NOUN = ["Fern","Maple","Willow","Lotus","Clover","Meadow","River","Orchid","Pine","Jasmine","Lily","Brook","Aspen","Moss","Poppy"];
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  let myName = store.get("ld_name");
+  if (!myName) { myName = pick(ADJ) + " " + pick(NOUN); store.set("ld_name", myName); }
+  $("myName").textContent = myName;
+
+  const ua = navigator.userAgent;
+  const myKind = /iPhone|Android.*Mobile|iPod/i.test(ua) ? "phone" : /iPad|Android/i.test(ua) ? "tablet" : "desktop";
+
+  const ICONS = {
+    phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>',
+    tablet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M11 18h2"/></svg>',
+    desktop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>'
+  };
+
+  // ---------- Helpers ----------
+  function toast(msg){
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+  function fmtSize(n){
+    if (n < 1024) return n + " B";
+    if (n < 1048576) return (n/1024).toFixed(1) + " KB";
+    if (n < 1073741824) return (n/1048576).toFixed(1) + " MB";
+    return (n/1073741824).toFixed(2) + " GB";
+  }
+  function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+  const uid = () => Math.random().toString(36).slice(2, 10);
+
+  // ---------- Signaling ----------
+  let ws = null, myId = null, wsTimer = null, pingTimer = null, backoff = 1000;
+  const peers = new Map();   // id -> {id, name, kind}
+  let room = store.get("ld_room") || "";
+  $("roomInput").value = room;
+  updateRoomUI();
+
+  function setStatus(kind, text){
+    $("dot").className = "dot " + kind;
+    $("statusText").textContent = text;
+  }
+
+  function connect(){
+    clearTimeout(wsTimer);
+    if (ws) { ws.onclose = null; try { ws.close(); } catch(_) {} }
+    setStatus("", "Connecting…");
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    const q = new URLSearchParams({ name: myName, kind: myKind });
+    if (room) q.set("room", room);
+    ws = new WebSocket(proto + "//" + location.host + "/ws?" + q.toString());
+
+    ws.onopen = () => {
+      backoff = 1000;
+      clearInterval(pingTimer);
+      pingTimer = setInterval(() => { try { ws.send(JSON.stringify({ type: "ping" })); } catch(_) {} }, 25000);
+    };
+    ws.onmessage = (e) => {
+      let m; try { m = JSON.parse(e.data); } catch(_) { return; }
+      if (m.type === "hello") {
+        myId = m.id;
+        peers.clear();
+        closeAllConnections();
+        m.peers.forEach(p => peers.set(p.id, p));
+        setStatus("on", room ? "In room " + room : "On your network");
+        renderPeers();
+      } else if (m.type === "peer-joined") {
+        peers.set(m.peer.id, m.peer); renderPeers();
+      } else if (m.type === "peer-left") {
+        peers.delete(m.id); closeConnection(m.id); renderPeers();
+      } else if (m.type === "signal") {
+        onSignal(m.from, m.data);
+      }
+    };
+    ws.onclose = () => {
+      clearInterval(pingTimer);
+      setStatus("off", "Offline — retrying…");
+      peers.clear(); renderPeers();
+      wsTimer = setTimeout(connect, backoff);
+      backoff = Math.min(backoff * 2, 15000);
+    };
+    ws.onerror = () => { try { ws.close(); } catch(_) {} };
+  }
+  function signal(to, data){
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "signal", to, data }));
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && (!ws || ws.readyState > 1)) { backoff = 1000; connect(); }
+  });
+
+  // ---------- Room code ----------
+  function updateRoomUI(){
+    $("leaveRoom").style.display = room ? "" : "none";
+    $("roomHint").textContent = room
+      ? "You are in room “" + room + "”. Anyone entering the same code sees you, on any network."
+      : "Devices on the same Wi-Fi find each other automatically. Use a room code only if they are on different networks.";
+  }
+  $("roomForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = $("roomInput").value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 32);
+    room = v; if (v) store.set("ld_room", v); else store.del("ld_room");
+    $("roomInput").value = v; updateRoomUI(); connect();
+  });
+  $("leaveRoom").addEventListener("click", () => {
+    room = ""; store.del("ld_room"); $("roomInput").value = ""; updateRoomUI(); connect();
+  });
+
+  // ---------- Peer UI ----------
+  let targetPeer = null;
+  function renderPeers(){
+    const box = $("peers"); box.innerHTML = "";
+    $("radar").classList.toggle("show", peers.size === 0 && ws && ws.readyState === 1);
+    peers.forEach(p => {
+      const el = document.createElement("div");
+      el.className = "peer"; el.dataset.id = p.id;
+      el.innerHTML =
+        '<div class="avatar">' + (ICONS[p.kind] || ICONS.desktop) + '</div>' +
+        '<div class="pname">' + esc(p.name) + '</div>' +
+        '<div class="pstate" data-state></div>' +
+        '<div class="actions"><button data-act="file">File</button><button data-act="text">Text</button></div>';
+      el.querySelector('[data-act="file"]').onclick = () => { targetPeer = p.id; $("filePicker").value = ""; $("filePicker").click(); };
+      el.querySelector('[data-act="text"]').onclick = () => openTextModal(p.id);
+      el.addEventListener("dragover", (e) => { e.preventDefault(); el.classList.add("drag"); });
+      el.addEventListener("dragleave", () => el.classList.remove("drag"));
+      el.addEventListener("drop", (e) => {
+        e.preventDefault(); el.classList.remove("drag");
+        const files = [...(e.dataTransfer.files || [])];
+        if (files.length) files.forEach(f => queueFile(p.id, f));
+      });
+      box.appendChild(el);
+      const c = conns.get(p.id);
+      if (c) setPeerState(p.id, c.stateText || "");
+    });
+  }
+  function setPeerState(id, text){
+    const c = conns.get(id); if (c) c.stateText = text;
+    const el = document.querySelector('.peer[data-id="' + id + '"] [data-state]');
+    if (el) el.textContent = text;
+  }
+  $("filePicker").addEventListener("change", (e) => {
+    const files = [...e.target.files];
+    if (targetPeer && files.length) files.forEach(f => queueFile(targetPeer, f));
+  });
+
+  // ---------- WebRTC connections ----------
+  const conns = new Map();  // peerId -> {pc, dc, queue, sending, rx, ready:Promise}
+
+  function closeConnection(id){
+    const c = conns.get(id); if (!c) return;
+    try { c.dc && c.dc.close(); } catch(_) {}
+    try { c.pc.close(); } catch(_) {}
+    if (c.rx) failTransfer(c.rx.tid, "Connection closed");
+    if (c.sending) failTransfer(c.sending.tid, "Connection closed");
+    conns.delete(id);
+  }
+  function closeAllConnections(){ [...conns.keys()].forEach(closeConnection); }
+
+  function makeConn(id){
+    const pc = new RTCPeerConnection(ICE);
+    const c = { pc, dc: null, queue: [], sending: null, rx: null, pendingIce: [], stateText: "" };
+    conns.set(id, c);
+    pc.onicecandidate = (e) => { if (e.candidate) signal(id, { kind: "ice", candidate: e.candidate }); };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+        setPeerState(id, "");
+        if (conns.get(id) === c) closeConnection(id);
+      }
+    };
+    pc.ondatachannel = (e) => attachChannel(id, c, e.channel);
+    return c;
+  }
+
+  function attachChannel(id, c, dc){
+    c.dc = dc;
+    dc.binaryType = "arraybuffer";
+    dc.bufferedAmountLowThreshold = LOW_WATER;
+    dc.onopen = () => { setPeerState(id, "Connected"); if (c.onopen) c.onopen(); pump(id); };
+    dc.onclose = () => { setPeerState(id, ""); if (conns.get(id) === c) closeConnection(id); };
+    dc.onmessage = (e) => onData(id, c, e.data);
+  }
+
+  async function onSignal(from, d){
+    let c = conns.get(from);
+    try {
+      if (d.kind === "offer") {
+        if (!c) c = makeConn(from);
+        await c.pc.setRemoteDescription(d.sdp);
+        await flushIce(c);
+        const ans = await c.pc.createAnswer();
+        await c.pc.setLocalDescription(ans);
+        signal(from, { kind: "answer", sdp: c.pc.localDescription });
+      } else if (d.kind === "answer" && c) {
+        await c.pc.setRemoteDescription(d.sdp);
+        await flushIce(c);
+      } else if (d.kind === "ice" && c) {
+        if (c.pc.remoteDescription) await c.pc.addIceCandidate(d.candidate);
+        else c.pendingIce.push(d.candidate);
+      }
+    } catch (err) { console.warn("signal error", err); }
+  }
+  async function flushIce(c){
+    while (c.pendingIce.length) { try { await c.pc.addIceCandidate(c.pendingIce.shift()); } catch(_) {} }
+  }
+
+  // Open (or reuse) a connection we initiate.
+  function ensureOpen(id){
+    let c = conns.get(id);
+    if (c && c.dc && c.dc.readyState === "open") return Promise.resolve(c);
+    if (c && c.opening) return c.opening;
+    if (!c) c = makeConn(id);
+    setPeerState(id, "Connecting…");
+    c.opening = new Promise(async (resolve, reject) => {
+      const timer = setTimeout(() => { reject(new Error("timeout")); }, 15000);
+      c.onopen = () => { clearTimeout(timer); resolve(c); };
+      try {
+        const dc = c.pc.createDataChannel("drop", { ordered: true });
+        attachChannel(id, c, dc);
+        const offer = await c.pc.createOffer();
+        await c.pc.setLocalDescription(offer);
+        signal(id, { kind: "offer", sdp: c.pc.localDescription });
+      } catch (err) { clearTimeout(timer); reject(err); }
+    }).finally(() => { c.opening = null; });
+    return c.opening;
+  }
+
+  // ---------- Transfers UI ----------
+  const transfers = new Map(); // tid -> {el, bar, meta, ...}
+  function addTransfer(tid, dir, name, size, peerName){
+    $("transfersSec").style.display = "";
+    const el = document.createElement("div"); el.className = "item";
+    el.innerHTML =
+      '<div class="row"><div><div class="iname">' + esc(name) + '</div>' +
+      '<div class="imeta"></div></div><div class="act"></div></div>' +
+      '<div class="bar"><i></i></div>';
+    $("transfers").prepend(el);
+    const t = { tid, dir, name, size, peerName, el, bar: el.querySelector(".bar i"), meta: el.querySelector(".imeta"), act: el.querySelector(".act"), done: false };
+    transfers.set(tid, t);
+    setMeta(t, dir === "out" ? "Waiting for " + peerName + " to accept…" : "Receiving from " + peerName + "…");
+    return t;
+  }
+  function setMeta(t, text){ t.meta.textContent = fmtSize(t.size) + " · " + text; }
+  function setProgress(t, n){ t.bar.style.width = Math.min(100, (n / Math.max(1, t.size)) * 100) + "%"; }
+  function failTransfer(tid, why){
+    const t = transfers.get(tid); if (!t || t.done) return;
+    t.done = true; setMeta(t, why); t.bar.style.background = "var(--warn)";
+  }
+
+  // ---------- Sending ----------
+  function queueFile(peerId, file){
+    const p = peers.get(peerId); if (!p) return toast("That device is gone");
+    const tid = uid();
+    const t = addTransfer(tid, "out", file.name, file.size, p.name);
+    ensureOpen(peerId).then((c) => {
+      c.queue.push({ type: "file", tid, file });
+      pump(peerId);
+    }).catch(() => {
+      failTransfer(tid, "Could not connect"); setPeerState(peerId, "");
+      toast("Could not reach " + p.name + ". Try again, or use a room code.");
+    });
+  }
+  function sendText(peerId, text){
+    const p = peers.get(peerId); if (!p) return toast("That device is gone");
+    ensureOpen(peerId).then((c) => {
+      c.dc.send(JSON.stringify({ t: "text", text }));
+      toast("Sent to " + p.name);
+    }).catch(() => toast("Could not reach " + p.name));
+  }
+
+  function pump(peerId){
+    const c = conns.get(peerId);
+    if (!c || c.sending || !c.dc || c.dc.readyState !== "open") return;
+    const job = c.queue.shift(); if (!job) return;
+    c.sending = job;
+    c.dc.send(JSON.stringify({ t: "offer", tid: job.tid, name: job.file.name, size: job.file.size, mime: job.file.type }));
+  }
+
+  async function streamFile(peerId, c, job){
+    const t = transfers.get(job.tid);
+    const dc = c.dc, file = job.file;
+    let offset = 0;
+    if (t) setMeta(t, "Sending…");
+    try {
+      while (offset < file.size) {
+        if (c.sending !== job) return; // cancelled
+        if (dc.readyState !== "open") throw new Error("closed");
+        if (dc.bufferedAmount > HIGH_WATER) {
+          await new Promise((res) => { dc.onbufferedamountlow = () => { dc.onbufferedamountlow = null; res(); }; });
+        }
+        const buf = await file.slice(offset, offset + CHUNK).arrayBuffer();
+        dc.send(buf);
+        offset += buf.byteLength;
+        if (t) setProgress(t, offset);
+      }
+      dc.send(JSON.stringify({ t: "end", tid: job.tid }));
+      if (t) { t.done = true; setProgress(t, t.size); setMeta(t, "Sent"); }
+    } catch (err) {
+      failTransfer(job.tid, "Interrupted");
+    }
+    if (c.sending === job) c.sending = null;
+    pump(peerId);
+  }
+
+  // ---------- Receiving ----------
+  const askQueue = []; let asking = false;
+  function ask(peerId, msg){
+    askQueue.push({ peerId, msg }); if (!asking) nextAsk();
+  }
+  function nextAsk(){
+    const job = askQueue.shift();
+    if (!job) { asking = false; $("askModal").classList.remove("show"); return; }
+    asking = true;
+    const p = peers.get(job.peerId); const who = p ? p.name : "A device";
+    $("askTitle").textContent = who + " wants to send a file";
+    $("askBody").textContent = job.msg.name + " (" + fmtSize(job.msg.size) + ")";
+    $("askModal").classList.add("show");
+    const c = conns.get(job.peerId);
+    const done = (ok) => {
+      $("askYes").onclick = $("askNo").onclick = null;
+      if (c && c.dc && c.dc.readyState === "open") {
+        if (ok) {
+          const t = addTransfer(job.msg.tid, "in", job.msg.name, job.msg.size, who);
+          c.rx = { tid: job.msg.tid, name: job.msg.name, mime: job.msg.mime || "application/octet-stream", size: job.msg.size, got: 0, parts: [] };
+          c.dc.send(JSON.stringify({ t: "accept", tid: job.msg.tid }));
+        } else {
+          c.dc.send(JSON.stringify({ t: "decline", tid: job.msg.tid }));
+        }
+      }
+      nextAsk();
+    };
+    $("askYes").onclick = () => done(true);
+    $("askNo").onclick = () => done(false);
+  }
+
+  function onData(peerId, c, data){
+    if (typeof data !== "string") {
+      const rx = c.rx; if (!rx) return;
+      rx.parts.push(data); rx.got += data.byteLength;
+      const t = transfers.get(rx.tid); if (t) setProgress(t, rx.got);
+      return;
+    }
+    let m; try { m = JSON.parse(data); } catch(_) { return; }
+    if (m.t === "offer") {
+      ask(peerId, m);
+    } else if (m.t === "accept") {
+      if (c.sending && c.sending.tid === m.tid) streamFile(peerId, c, c.sending);
+    } else if (m.t === "decline") {
+      if (c.sending && c.sending.tid === m.tid) {
+        failTransfer(m.tid, "Declined");
+        c.sending = null; pump(peerId);
+      }
+    } else if (m.t === "end") {
+      const rx = c.rx; if (!rx || rx.tid !== m.tid) return;
+      const blob = new Blob(rx.parts, { type: rx.mime });
+      const url = URL.createObjectURL(blob);
+      const t = transfers.get(rx.tid);
+      if (t) {
+        t.done = true; setProgress(t, t.size); setMeta(t, "Received");
+        t.act.innerHTML = '<a class="dl" href="' + url + '" download="' + esc(rx.name) + '">Save</a>';
+      }
+      c.rx = null;
+      toast("Received " + rx.name);
+    } else if (m.t === "text") {
+      showText(peerId, m.text);
+    }
+  }
+
+  // ---------- Text ----------
+  function showText(peerId, text){
+    const p = peers.get(peerId);
+    $("inboxSec").style.display = "";
+    const el = document.createElement("div"); el.className = "item";
+    el.innerHTML = '<div class="imeta">From ' + esc(p ? p.name : "a device") + '</div>' +
+      '<div class="textbody">' + esc(text) + '</div>' +
+      '<div class="actions" style="max-width:200px"><button data-copy>Copy</button></div>';
+    const isUrl = /^https?:\/\/\S+$/i.test(text.trim());
+    if (isUrl) {
+      const a = document.createElement("button"); a.textContent = "Open"; a.onclick = () => window.open(text.trim(), "_blank", "noopener");
+      el.querySelector(".actions").appendChild(a);
+    }
+    el.querySelector("[data-copy]").onclick = async () => {
+      try { await navigator.clipboard.writeText(text); toast("Copied"); } catch(_) { toast("Copy failed"); }
+    };
+    $("inbox").prepend(el);
+    toast("Message from " + (p ? p.name : "a device"));
+  }
+  let textTarget = null;
+  function openTextModal(id){
+    const p = peers.get(id); if (!p) return;
+    textTarget = id; $("textTo").textContent = "To " + p.name; $("textArea").value = "";
+    $("textModal").classList.add("show"); setTimeout(() => $("textArea").focus(), 50);
+  }
+  $("textCancel").onclick = () => $("textModal").classList.remove("show");
+  $("textSend").onclick = () => {
+    const v = $("textArea").value;
+    if (!v.trim()) return;
+    $("textModal").classList.remove("show");
+    sendText(textTarget, v);
+  };
+
+  connect();
+})();
+</script>
+</body>
+</html>
